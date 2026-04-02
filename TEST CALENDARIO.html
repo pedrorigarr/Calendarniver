@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --bg: #ffffff;
+            --text: #3c4043;
+            --border: #dadce0;
+        }
+
+        body { font-family: sans-serif; background: #f1f3f4; padding: 10px; margin: 0; }
+        
+        .calendar-card {
+            background: var(--bg);
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            padding: 15px;
+            max-width: 95%;
+            margin: auto;
+        }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            background: var(--border);
+            border: 1px solid var(--border);
+        }
+
+        .day {
+            background: white;
+            min-height: 80px;
+            padding: 5px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .day:hover { background: #f8f9fa; }
+        .day.today { background: #e8f0fe; border: 1px solid var(--primary); }
+
+        .num { font-weight: bold; font-size: 14px; color: var(--text); }
+        .weekday { font-size: 10px; color: #70757a; text-transform: uppercase; }
+
+        .bday-tag {
+            background: #fce4ec;
+            color: #c2185b;
+            font-size: 10px;
+            padding: 2px 4px;
+            border-radius: 3px;
+            margin-top: 2px;
+            font-weight: 500;
+        }
+
+        .instructions { font-size: 11px; color: #5f6368; text-align: center; margin-top: 10px; }
+        
+        button { cursor: pointer; border: 1px solid #ccc; background: #fff; padding: 4px 8px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="calendar-card">
+    <div class="header">
+        <h2 id="monthDisplay">Calendário</h2>
+        <button onclick="clearData()">Limpar Tudo</button>
+    </div>
+    
+    <div class="grid" id="calendarGrid">
+        </div>
+    
+    <p class="instructions">🖱️ RH: Clique no dia para editar aniversariantes.</p>
+</div>
+
+<script>
+    const grid = document.getElementById('calendarGrid');
+    const monthDisplay = document.getElementById('monthDisplay');
+    
+    // Nomes dos meses e dias manuais para evitar erros de localidade
+    const meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+    const diasSemana = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+    let bdays = JSON.parse(localStorage.getItem('hr_birthdays')) || {};
+
+    function initCalendar() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const today = now.getDate();
+        
+        monthDisplay.innerText = meses[month] + " " + year;
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        grid.innerHTML = '';
+
+        // Criar espaços vazios antes do primeiro dia
+        for (let i = 0; i < firstDay; i++) {
+            const empty = document.createElement('div');
+            empty.className = 'day';
+            empty.style.background = '#f9f9f9';
+            grid.appendChild(empty);
+        }
+
+        // Criar os dias do mês
+        for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+            const dateKey = `${year}-${month + 1}-${dayNum}`;
+            const isToday = (dayNum === today) ? 'today' : '';
+            const currentWeekDay = diasSemana[(firstDay + dayNum - 1) % 7];
+
+            const dayDiv = document.createElement('div');
+            dayDiv.className = `day ${isToday}`;
+            
+            let bdayHtml = '';
+            if (bdays[dateKey]) {
+                bdays[dateKey].split(',').forEach(name => {
+                    if(name.trim()) bdayHtml += `<span class="bday-tag">🎂 ${name.trim()}</span>`;
+                });
+            }
+
+            dayDiv.innerHTML = `
+                <span class="weekday">${currentWeekDay}</span>
+                <span class="num">${dayNum}</span>
+                <div style="overflow-y:auto">${bdayHtml}</div>
+            `;
+
+            dayDiv.onclick = () => editDay(dateKey);
+            grid.appendChild(dayDiv);
+        }
+    }
+
+    function editDay(key) {
+        const currentNames = bdays[key] || "";
+        const newNames = prompt("Aniversariantes do dia (separe por vírgula):", currentNames);
+        
+        if (newNames !== null) {
+            if (newNames.trim() === "") {
+                delete bdays[key];
+            } else {
+                bdays[key] = newNames;
+            }
+            localStorage.setItem('hr_birthdays', JSON.stringify(bdays));
+            initCalendar();
+        }
+    }
+
+    function clearData() {
+        if(confirm("Deseja apagar todos os aniversariantes salvos?")) {
+            localStorage.removeItem('hr_birthdays');
+            bdays = {};
+            initCalendar();
+        }
+    }
+
+    // Força a inicialização
+    initCalendar();
+</script>
+
+</body>
+</html>
